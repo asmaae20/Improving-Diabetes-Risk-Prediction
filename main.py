@@ -379,3 +379,251 @@ print(list(selected_features))
 
 print("\nProject completed successfully!")
 
+
+# ==========================================
+# 13. EXPLORATORY DATA ANALYSIS
+# ==========================================
+
+print("\nEXPLORATORY DATA ANALYSIS")
+
+# Dataset statistics
+print("\nStatistical Summary:")
+print(data.describe())
+
+# Check missing values
+print("\nMissing Values:")
+print(data.isnull().sum())
+
+# Check diabetes outcome distribution
+print("\nDiabetes Outcome Distribution:")
+print(data["Outcome"].value_counts())
+
+# Plot diabetes outcome distribution
+plt.figure(figsize=(7, 5))
+
+sns.countplot(
+    data=data,
+    x="Outcome"
+)
+
+plt.title("Diabetes Outcome Distribution")
+plt.xlabel("Outcome (0 = No Diabetes, 1 = Diabetes)")
+plt.ylabel("Number of Individuals")
+
+plt.tight_layout()
+plt.savefig("results/outcome_distribution.png")
+plt.show()
+
+
+# ==========================================
+# 14. CORRELATION HEATMAP
+# ==========================================
+
+plt.figure(figsize=(10, 8))
+
+correlation = data.corr()
+
+sns.heatmap(
+    correlation,
+    annot=True,
+    cmap="coolwarm",
+    fmt=".2f",
+    linewidths=0.5
+)
+
+plt.title("Correlation Heatmap")
+
+plt.tight_layout()
+plt.savefig("results/correlation_heatmap.png")
+plt.show()
+
+
+# ==========================================
+# 15. FEATURE IMPORTANCE
+# ==========================================
+
+# Prepare cleaned training data
+imputer = SimpleImputer(strategy="median")
+
+X_train_imputed = pd.DataFrame(
+    imputer.fit_transform(X_clean_train),
+    columns=X.columns,
+    index=X_clean_train.index
+)
+
+# Train Random Forest
+rf_model = RandomForestClassifier(
+    n_estimators=300,
+    random_state=42
+)
+
+rf_model.fit(X_train_imputed, y_train)
+
+# Get feature importance
+importance = rf_model.feature_importances_
+
+importance_df = pd.DataFrame({
+    "Feature": X.columns,
+    "Importance": importance
+})
+
+importance_df = importance_df.sort_values(
+    by="Importance",
+    ascending=False
+)
+
+print("\nFeature Importance:")
+print(importance_df)
+
+# Plot feature importance
+plt.figure(figsize=(10, 6))
+
+sns.barplot(
+    data=importance_df,
+    x="Importance",
+    y="Feature"
+)
+
+plt.title("Random Forest Feature Importance")
+plt.xlabel("Importance")
+plt.ylabel("Health Measurements")
+
+plt.tight_layout()
+plt.savefig("results/feature_importance.png")
+plt.show()
+
+importance_df.to_csv(
+    "results/feature_importance.csv",
+    index=False
+)
+
+
+# ==========================================
+# 16. ROC CURVES
+# ==========================================
+
+from sklearn.metrics import roc_curve, roc_auc_score
+
+plt.figure(figsize=(9, 7))
+
+for model_name, model in models.items():
+
+    pipeline = create_pipeline(model, "cleaned")
+
+    pipeline.fit(X_clean_train, y_train)
+
+    probabilities = pipeline.predict_proba(
+        X_clean_test
+    )[:, 1]
+
+    fpr, tpr, thresholds = roc_curve(
+        y_test,
+        probabilities
+    )
+
+    auc_score = roc_auc_score(
+        y_test,
+        probabilities
+    )
+
+    plt.plot(
+        fpr,
+        tpr,
+        label=f"{model_name} (AUC = {auc_score:.3f})"
+    )
+
+plt.plot(
+    [0, 1],
+    [0, 1],
+    linestyle="--",
+    label="Random Classifier"
+)
+
+plt.title("ROC Curve Comparison")
+plt.xlabel("False Positive Rate")
+plt.ylabel("True Positive Rate")
+
+plt.legend()
+plt.tight_layout()
+
+plt.savefig("results/roc_curves.png")
+plt.show()
+
+
+# ==========================================
+# 17. PRECISION-RECALL CURVES
+# ==========================================
+
+from sklearn.metrics import precision_recall_curve, average_precision_score
+
+plt.figure(figsize=(9, 7))
+
+for model_name, model in models.items():
+
+    pipeline = create_pipeline(model, "cleaned")
+
+    pipeline.fit(X_clean_train, y_train)
+
+    probabilities = pipeline.predict_proba(
+        X_clean_test
+    )[:, 1]
+
+    precision_values, recall_values, thresholds = (
+        precision_recall_curve(
+            y_test,
+            probabilities
+        )
+    )
+
+    ap_score = average_precision_score(
+        y_test,
+        probabilities
+    )
+
+    plt.plot(
+        recall_values,
+        precision_values,
+        label=f"{model_name} (AP = {ap_score:.3f})"
+    )
+
+plt.title("Precision-Recall Curve Comparison")
+plt.xlabel("Recall")
+plt.ylabel("Precision")
+
+plt.legend()
+plt.tight_layout()
+
+plt.savefig("results/precision_recall_curves.png")
+plt.show()
+
+
+# ==========================================
+# 18. BEST MODEL IDENTIFICATION
+# ==========================================
+
+print("\nBEST MODEL COMPARISON")
+
+best_models = cv_df.loc[
+    cv_df.groupby("Experiment")["F1-score"].idxmax()
+]
+
+print("\nBest model for each experiment:")
+print(
+    best_models[
+        ["Experiment", "Model", "Accuracy", "Precision",
+         "Recall", "F1-score"]
+    ].round(3)
+)
+
+# Overall best model and experiment
+best_row = cv_df.loc[cv_df["F1-score"].idxmax()]
+
+print("\nOverall Best Model:")
+print("Experiment:", best_row["Experiment"])
+print("Model:", best_row["Model"])
+print("F1-score:", round(best_row["F1-score"], 3))
+
+best_models.to_csv(
+    "results/best_models.csv",
+    index=False
+)
