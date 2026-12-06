@@ -1,9 +1,9 @@
 
 import os
+import joblib
 import pandas as pd
 
 from sklearn.model_selection import train_test_split, StratifiedKFold, cross_validate
-from sklearn.metrics import confusion_matrix
 from sklearn.feature_selection import SelectKBest, f_classif
 from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
@@ -12,6 +12,7 @@ from sklearn.preprocessing import StandardScaler
 from models import get_models
 from preprocessing import clean_data
 from evaluation import evaluate_model
+
 from visualizations import (
     plot_outcome_distribution,
     plot_correlation,
@@ -27,6 +28,7 @@ from visualizations import (
 # --------------------------------------------------
 
 def load_data():
+
     url = (
         "https://raw.githubusercontent.com/"
         "jbrownlee/Datasets/master/"
@@ -49,6 +51,8 @@ def load_data():
 
     print("\nDataset loaded successfully!")
     print("Dataset shape:", data.shape)
+
+    print("\nFirst five rows:")
     print(data.head())
 
     return data
@@ -64,12 +68,18 @@ def create_pipeline(model, experiment):
         ("imputer", SimpleImputer(strategy="median"))
     ]
 
-    if experiment in ["Cleaned + Scaled", "Cleaned + Scaled + Feature Selection"]:
+    if experiment in [
+        "Cleaned + Scaled",
+        "Cleaned + Scaled + Feature Selection"
+    ]:
         steps.append(("scaler", StandardScaler()))
 
     if experiment == "Cleaned + Scaled + Feature Selection":
         steps.append(
-            ("feature_selection", SelectKBest(score_func=f_classif, k=5))
+            ("feature_selection", SelectKBest(
+                score_func=f_classif,
+                k=5
+            ))
         )
 
     steps.append(("classifier", model))
@@ -85,14 +95,14 @@ def main():
 
     os.makedirs("results", exist_ok=True)
 
-    # Load data
+    # Load dataset
     data = load_data()
 
-    # Explore the dataset
+    # Display missing values
     print("\nMissing values:")
     print(data.isnull().sum())
 
-    # Visualizations
+    # Exploratory data analysis
     plot_outcome_distribution(data)
     plot_correlation(data)
 
@@ -103,7 +113,7 @@ def main():
     # Clean invalid zero values
     X_cleaned = clean_data(X)
 
-    # Split the data
+    # Split original data
     X_train, X_test, y_train, y_test = train_test_split(
         X,
         y,
@@ -112,32 +122,50 @@ def main():
         stratify=y
     )
 
-    # Use the same split for cleaned data
+    # Use the same training and testing indices
+    # for the cleaned dataset
     X_train_cleaned = X_cleaned.loc[X_train.index]
     X_test_cleaned = X_cleaned.loc[X_test.index]
 
     # Define experiments
     experiments = {
-        "Original Data": (X_train, X_test),
-        "Cleaned + Scaled": (X_train_cleaned, X_test_cleaned),
+        "Original Data": (
+            X_train,
+            X_test
+        ),
+
+        "Cleaned + Scaled": (
+            X_train_cleaned,
+            X_test_cleaned
+        ),
+
         "Cleaned + Scaled + Feature Selection": (
             X_train_cleaned,
             X_test_cleaned
         )
     }
 
+    # Get machine learning models
     models = get_models()
 
+    # Stratified 5-fold cross-validation
     cv = StratifiedKFold(
         n_splits=5,
         shuffle=True,
         random_state=42
     )
 
+    # Store results
     cv_results = []
     test_results = []
     curve_data = {}
     confusion_data = {}
+
+    # Best model tracking
+    best_model = None
+    best_f1 = -1
+    best_experiment = None
+    best_model_name = None
 
     # --------------------------------------------------
     # 4. Train and evaluate models
@@ -153,9 +181,13 @@ def main():
 
             print("\nModel:", model_name)
 
-            pipeline = create_pipeline(model, experiment_name)
+            # Create pipeline
+            pipeline = create_pipeline(
+                model,
+                experiment_name
+            )
 
-            # Cross-validation on training data
+            # Cross-validation
             scores = cross_validate(
                 pipeline,
                 X_train_exp,
@@ -170,6 +202,7 @@ def main():
                 n_jobs=-1
             )
 
+            # Store cross-validation results
             cv_result = {
                 "Experiment": experiment_name,
                 "Model": model_name,
@@ -184,10 +217,18 @@ def main():
             print("\nCross-validation results:")
             print(pd.Series(cv_result).to_string())
 
-            # Fit on the full training split
+            # Train model using full training set
             pipeline.fit(X_train_exp, y_train)
 
-            # Evaluate on the held-out test set
+            # Select the best model based on CV F1-score
+            if cv_result["F1-score"] > best_f1:
+
+                best_f1 = cv_result["F1-score"]
+                best_model = pipeline
+                best_experiment = experiment_name
+                best_model_name = model_name
+
+            # Evaluate on testing data
             test_metrics = evaluate_model(
                 pipeline,
                 X_test_exp,
@@ -196,64 +237,107 @@ def main():
 
             test_metrics["Experiment"] = experiment_name
             test_metrics["Model"] = model_name
+
             test_results.append(test_metrics)
 
-            # Predictions for visualizations
+            # Generate predictions
             predictions = pipeline.predict(X_test_exp)
 
+            # Store confusion matrix information
             confusion_data[
                 f"{experiment_name} - {model_name}"
             ] = (y_test, predictions)
 
-            # Probability scores for ROC and precision-recall curves
-            if hasattr(pipeline, "predict_proba"):
-                probabilities = pipeline.predict_proba(X_test_exp)[:, 1]
+            # Store probabilities for ROC and PR curves
+            probabilities = pipeline.predict_proba(
+                X_test_exp
+            )[:, 1]
 
-                curve_data[
-                    f"{experiment_name} - {model_name}"
-                ] = (y_test, probabilities)
+            curve_data[
+                f"{experiment_name} - {model_name}"
+            ] = (y_test, probabilities)
 
     # --------------------------------------------------
-    # 5. Save results
+    # 5. Save the best trained model
+    # --------------------------------------------------
+
+    model_bundle = {
+        "model": best_model,
+        "experiment": best_experiment,
+        "model_name": best_model_name
+    }
+
+    joblib.dump(
+        model_bundle,
+        "results/best_diabetes_model.joblib"
+    )
+
+    print("\n" + "=" * 60)
+    print("BEST MODEL")
+    print("=" * 60)
+
+    print("Model:", best_model_name)
+    print("Experiment:", best_experiment)
+    print("Cross-validation F1-score:", round(best_f1, 3))
+
+    print("\nBest model saved successfully!")
+
+    # --------------------------------------------------
+    # 6. Save evaluation results
     # --------------------------------------------------
 
     cv_df = pd.DataFrame(cv_results)
     test_df = pd.DataFrame(test_results)
 
-    cv_df.to_csv("results/cross_validation_results.csv", index=False)
-    test_df.to_csv("results/test_results.csv", index=False)
+    cv_df.to_csv(
+        "results/cross_validation_results.csv",
+        index=False
+    )
 
-    print("\n\nCROSS-VALIDATION COMPARISON")
+    test_df.to_csv(
+        "results/test_results.csv",
+        index=False
+    )
+
+    print("\nCROSS-VALIDATION COMPARISON")
     print(cv_df.round(3).to_string(index=False))
 
-    print("\n\nTEST SET COMPARISON")
+    print("\nTEST SET COMPARISON")
     print(test_df.round(3).to_string(index=False))
 
     # --------------------------------------------------
-    # 6. Create comparison visualizations
+    # 7. Create visualizations
     # --------------------------------------------------
 
     plot_model_comparison(cv_df)
 
     for name, (actual, predicted) in confusion_data.items():
-        plot_confusion_matrix(actual, predicted, name)
 
+        plot_confusion_matrix(
+            actual,
+            predicted,
+            name
+        )
+
+    # ROC curve
     plot_roc_curves(curve_data)
+
+    # Precision-Recall curve
     plot_precision_recall(curve_data)
 
-    if curve_data:
-        plot_roc_curves(curve_data)
-        plot_precision_recall(curve_data)
+    # --------------------------------------------------
+    # 8. Finish
+    # --------------------------------------------------
 
-
-    # Save the full results
     print("\nAll results have been saved in the results folder.")
-    print("Project completed successfully!")
+
+    print("\nProject completed successfully!")
 
 
 # --------------------------------------------------
-# 7. Run the program
+# 9. Run program
 # --------------------------------------------------
 
 if __name__ == "__main__":
     main()
+
