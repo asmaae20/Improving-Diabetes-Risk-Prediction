@@ -76,10 +76,31 @@ model = model_bundle["model"]
 experiment = model_bundle["experiment"]
 model_name = model_bundle["model_name"]
 
+st.write("DEBUG - Model type:", type(model))
+st.write("DEBUG - Experiment:", experiment)
+st.write("DEBUG - Pipeline steps:", list(model.named_steps.keys()))
 
-# Show which model is being used
-st.write("**Selected model:**", model_name)
-st.write("**Experiment:**", experiment)
+classifier = model.named_steps["classifier"]
+
+st.write(
+    "DEBUG - Classifier expects features:",
+    classifier.n_features_in_
+)
+
+if "feature_selection" in model.named_steps:
+
+    selector = model.named_steps["feature_selection"]
+
+    st.write(
+        "DEBUG - Feature selector expects:",
+        selector.n_features_in_
+    )
+
+    st.write(
+        "DEBUG - Selected features:",
+        selector.get_support()
+    )
+
 
 
 # --------------------------------------------------
