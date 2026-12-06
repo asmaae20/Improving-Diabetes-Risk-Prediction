@@ -234,15 +234,17 @@ def main():
     # --------------------------------------------------
 
     plot_model_comparison(cv_df)
-    plot_roc_curves(curve_data)
-    plot_precision_recall(curve_data)
 
     for name, (actual, predicted) in confusion_data.items():
         plot_confusion_matrix(actual, predicted, name)
 
+    plot_roc_curves(curve_data)
+    plot_precision_recall(curve_data)
+
     if curve_data:
         plot_roc_curves(curve_data)
         plot_precision_recall(curve_data)
+
 
     # Save the full results
     print("\nAll results have been saved in the results folder.")
