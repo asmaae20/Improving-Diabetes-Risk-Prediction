@@ -108,25 +108,7 @@ X_clean_test = X_clean.loc[X_test.index]
 # 5. DEFINE MACHINE LEARNING MODELS
 # ==========================================
 
-models = {
-    "Logistic Regression": LogisticRegression(
-        max_iter=2000,
-        random_state=42
-    ),
-
-    "Decision Tree": DecisionTreeClassifier(
-        max_depth=5,
-        min_samples_leaf=5,
-        random_state=42
-    ),
-
-    "Random Forest": RandomForestClassifier(
-        n_estimators=300,
-        min_samples_leaf=2,
-        random_state=42,
-        class_weight="balanced"
-    )
-}
+models = get_models()
 
 # ==========================================
 # 6. CREATE MODEL PIPELINES
