@@ -19,6 +19,7 @@ from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
 from models import get_models
 from evaluation import evaluate_model, compare_models
+from preprocessing import clean_data, split_data
 
 from sklearn.metrics import (
     accuracy_score,
