@@ -20,6 +20,15 @@ from sklearn.ensemble import RandomForestClassifier
 from models import get_models
 from evaluation import evaluate_model, compare_models
 from preprocessing import clean_data, split_data
+from visualizations import (
+    plot_outcome_distribution,
+    plot_correlation,
+    plot_model_comparison,
+    plot_confusion_matrix,
+    plot_feature_importance,
+    plot_roc_curves,
+    plot_precision_recall
+)
 
 from sklearn.metrics import (
     accuracy_score,
