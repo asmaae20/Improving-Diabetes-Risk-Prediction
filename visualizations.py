@@ -139,69 +139,54 @@ def plot_feature_importance(importance_df):
 # 6. ROC CURVES
 # ==========================================
 
-def plot_roc_curves(models, X_train, X_test, y_train, y_test):
+def plot_roc_curves(curve_data):
 
-    plt.figure(figsize=(9, 7))
+    from sklearn.metrics import roc_curve, auc
+    import matplotlib.pyplot as plt
 
-    for model_name, model in models.items():
+    plt.figure(figsize=(10, 7))
 
-        model.fit(X_train, y_train)
+    for model_name, (y_test, probabilities) in curve_data.items():
 
-        probabilities = model.predict_proba(X_test)[:, 1]
-
-        fpr, tpr, thresholds = roc_curve(
-            y_test,
-            probabilities
-        )
-
-        auc_score = roc_auc_score(
-            y_test,
-            probabilities
-        )
+        fpr, tpr, thresholds = roc_curve(y_test, probabilities)
+        roc_auc = auc(fpr, tpr)
 
         plt.plot(
             fpr,
             tpr,
-            label=f"{model_name} (AUC = {auc_score:.3f})"
+            label=f"{model_name} (AUC = {roc_auc:.2f})"
         )
 
-    plt.plot(
-        [0, 1],
-        [0, 1],
-        linestyle="--",
-        label="Random Classifier"
-    )
+    plt.plot([0, 1], [0, 1], linestyle="--", label="Random Classifier")
 
-    plt.title("ROC Curve Comparison")
     plt.xlabel("False Positive Rate")
     plt.ylabel("True Positive Rate")
-
+    plt.title("ROC Curve Comparison")
     plt.legend()
-    plt.tight_layout()
+    plt.grid()
+
     plt.savefig("results/roc_curves.png")
     plt.show()
-
 
 # ==========================================
 # 7. PRECISION-RECALL CURVES
 # ==========================================
 
-def plot_precision_recall(models, X_train, X_test, y_train, y_test):
+def plot_precision_recall(curve_data):
 
-    plt.figure(figsize=(9, 7))
+    from sklearn.metrics import precision_recall_curve, average_precision_score
+    import matplotlib.pyplot as plt
 
-    for model_name, model in models.items():
+    plt.figure(figsize=(10, 7))
 
-        model.fit(X_train, y_train)
-
-        probabilities = model.predict_proba(X_test)[:, 1]
+    for model_name, (y_test, probabilities) in curve_data.items():
 
         precision, recall, thresholds = precision_recall_curve(
             y_test,
             probabilities
         )
 
-        ap_score = average_precision_score(
+        average_precision = average_precision_score(
             y_test,
             probabilities
         )
@@ -209,15 +194,15 @@ def plot_precision_recall(models, X_train, X_test, y_train, y_test):
         plt.plot(
             recall,
             precision,
-            label=f"{model_name} (AP = {ap_score:.3f})"
+            label=f"{model_name} (AP = {average_precision:.2f})"
         )
 
-    plt.title("Precision-Recall Curve Comparison")
     plt.xlabel("Recall")
     plt.ylabel("Precision")
-
+    plt.title("Precision-Recall Curve Comparison")
     plt.legend()
-    plt.tight_layout()
+    plt.grid()
+
     plt.savefig("results/precision_recall_curves.png")
     plt.show()
 
