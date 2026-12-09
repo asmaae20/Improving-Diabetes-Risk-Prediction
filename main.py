@@ -13,6 +13,7 @@ from sklearn.preprocessing import StandardScaler
 from models import get_models
 from preprocessing import clean_data
 from evaluation import evaluate_model
+from sklearn.base import clone
 
 from visualizations import (
     plot_outcome_distribution,
@@ -76,16 +77,15 @@ def create_pipeline(model, experiment):
             ("scaler", StandardScaler())
         )
 
-    # Select the best 5 features for experiment 3
+    # Apply feature selection ONLY for experiment 3
     if experiment == "Cleaned + Scaled + Feature Selection":
 
         steps.append(
-            ("feature_selection",
-             SelectKBest(score_func=f_classif, k=5))
+            ("feature_selection", SelectKBest(score_func=f_classif, k=5))
         )
 
-    # Add the classifier LAST
-    steps.append(("classifier", model))
+    # Add classifier LAST
+    steps.append(("classifier", clone(model)))
 
     return Pipeline(steps)
 
@@ -111,7 +111,7 @@ def main():
     X = data.drop("Outcome", axis=1)
     y = data["Outcome"]
 
-    # Visualize the dataset
+    # Visualize dataset
     plot_outcome_distribution(data)
     plot_correlation(data)
 
@@ -192,7 +192,7 @@ def main():
 
             print("\nTraining:", model_name)
 
-            # Create the COMPLETE pipeline
+            # Create the complete pipeline
             pipeline = create_pipeline(model, experiment_name)
 
             # Cross-validation
@@ -219,10 +219,10 @@ def main():
             print("\nCross-validation results:")
             print(pd.Series(cv_result).to_string())
 
-            # Fit the COMPLETE pipeline on the training data
+            # Fit the complete pipeline
             pipeline.fit(X_train_exp, y_train)
 
-            # Evaluate on the test data
+            # Evaluate on test data
             test_result = evaluate_model(
                 pipeline,
                 X_test_exp,
@@ -249,16 +249,14 @@ def main():
                 (display_name, y_test, predictions)
             )
 
-            # Choose the best model using mean CV F1-score
+            # Select best model using mean CV F1-score
             current_f1 = cv_result["F1-score"]
 
             if current_f1 > best_f1:
 
                 best_f1 = current_f1
 
-                # IMPORTANT:
-                # Save the complete fitted pipeline,
-                # NOT just the classifier.
+                # Save the COMPLETE fitted pipeline
                 best_model = pipeline
 
                 best_experiment = experiment_name
@@ -287,9 +285,30 @@ def main():
     print("Experiment:", best_experiment)
     print("Cross-validation F1-score:", round(best_f1, 4))
 
-    # Verify that the saved model is a complete pipeline
+    # Verify the saved model
+    saved_bundle = joblib.load(model_path)
+    saved_model = saved_bundle["model"]
+
     print("\nSaved pipeline steps:")
-    print(list(best_model.named_steps.keys()))
+    print(list(saved_model.named_steps.keys()))
+
+    print(
+        "\nNumber of features expected by classifier:",
+        saved_model.named_steps["classifier"].n_features_in_
+    )
+
+    if "feature_selection" in saved_model.named_steps:
+
+        selector = saved_model.named_steps["feature_selection"]
+
+        print(
+            "Number of features selected:",
+            selector.get_support().sum()
+        )
+
+    else:
+
+        print("Feature selection was not used in the best model.")
 
     print("\nSaved model to:", model_path)
 
@@ -341,3 +360,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
