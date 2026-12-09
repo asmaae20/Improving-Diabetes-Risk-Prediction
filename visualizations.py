@@ -94,23 +94,27 @@ def plot_model_comparison(results):
 
 def plot_confusion_matrix(y_test, predictions, model_name):
 
-    plt.figure(figsize=(6, 5))
+    fig, ax = plt.subplots(figsize=(6, 5))
 
     ConfusionMatrixDisplay.from_predictions(
         y_test,
         predictions,
         cmap="Blues",
-        colorbar=False
+        colorbar=False,
+        ax=ax,
+        display_labels=["No Diabetes", "Diabetes"]
     )
 
-    plt.title(f"Confusion Matrix - {model_name}")
+    ax.set_title(f"Confusion Matrix - {model_name}")
 
-    plt.tight_layout()
-    plt.savefig(
+    fig.tight_layout()
+
+    fig.savefig(
         f"results/confusion_matrix_{model_name.replace(' ', '_')}.png"
     )
-    plt.show()
 
+    plt.show()
+    plt.close(fig)
 
 # ==========================================
 # 5. FEATURE IMPORTANCE
