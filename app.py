@@ -43,7 +43,7 @@ model_bundle = load_model()
 # 3. Application title
 # --------------------------------------------------
 
-st.title("Diabetes Prediction System")
+st.title("🩺Diabetes Prediction System")
 
 st.write(
     "Enter the health measurements below to receive "
@@ -70,37 +70,12 @@ if model_bundle is None:
     st.stop()
 
 
-# Get the complete pipeline
 model = model_bundle["model"]
 
 experiment = model_bundle["experiment"]
 model_name = model_bundle["model_name"]
 
-st.write("DEBUG - Model type:", type(model))
-st.write("DEBUG - Experiment:", experiment)
-st.write("DEBUG - Pipeline steps:", list(model.named_steps.keys()))
-
 classifier = model.named_steps["classifier"]
-
-st.write(
-    "DEBUG - Classifier expects features:",
-    classifier.n_features_in_
-)
-
-if "feature_selection" in model.named_steps:
-
-    selector = model.named_steps["feature_selection"]
-
-    st.write(
-        "DEBUG - Feature selector expects:",
-        selector.n_features_in_
-    )
-
-    st.write(
-        "DEBUG - Selected features:",
-        selector.get_support()
-    )
-
 
 
 # --------------------------------------------------
@@ -111,16 +86,11 @@ if not hasattr(model, "named_steps"):
 
     st.error(
         "The saved model is not a complete pipeline. "
-        "Please retrain the model by running main.py."
+        "Retrain the model by running main.py."
     )
 
     st.stop()
 
-
-st.write(
-    "**Pipeline steps:**",
-    list(model.named_steps.keys())
-)
 
 
 # --------------------------------------------------
@@ -215,24 +185,20 @@ if st.button("Predict", type="primary", use_container_width=True):
 
     }])
 
-    # Apply the same zero-value cleaning used during training
     if experiment != "Original Data":
 
         input_data = clean_data(input_data)
 
     try:
 
-        # Predict using the COMPLETE pipeline
         prediction = model.predict(input_data)[0]
 
-        # Get probability for class 1
         probabilities = model.predict_proba(input_data)[0]
 
         positive_class_index = list(model.classes_).index(1)
 
         probability = probabilities[positive_class_index]
 
-        # Display results
         st.subheader("Prediction Result")
 
         if prediction == 1:
@@ -260,7 +226,19 @@ if st.button("Predict", type="primary", use_container_width=True):
         )
 
     except Exception as error:
-
         st.error("An error occurred while making the prediction.")
+        st.exception(error)
+        st.write("MODEL TYPE:", type(model))
+        st.write("EXPERIMENT:", experiment)
+        st.write("PIPELINE STEPS:", list(model.named_steps.keys()))
+        
+        for name, step in model.named_steps.items():
+            st.write("STEP:", name)
+            st.write("TYPE:", type(step))
+            
+            if hasattr(step, "n_features_in_"):
+                st.write("INPUT FEATURES:", step.n_features_in_)
 
-        st.code(str(error))
+            if hasattr(step, "get_support"):
+                st.write("SELECTED FEATURES:", step.get_support())
+
