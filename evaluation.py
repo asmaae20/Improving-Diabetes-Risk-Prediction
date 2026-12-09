@@ -1,4 +1,3 @@
-
 import pandas as pd
 
 from sklearn.metrics import (
@@ -13,10 +12,8 @@ from sklearn.metrics import (
 
 def evaluate_model(model, X_test, y_test):
 
-    # Make predictions
     predictions = model.predict(X_test)
 
-    # Calculate evaluation metrics
     accuracy = accuracy_score(y_test, predictions)
 
     precision = precision_score(
@@ -31,7 +28,6 @@ def evaluate_model(model, X_test, y_test):
         y_test, predictions, zero_division=0
     )
 
-    # Display results
     print("\nModel Evaluation")
     print("----------------------")
 
@@ -40,13 +36,11 @@ def evaluate_model(model, X_test, y_test):
     print("Recall:", round(recall, 3))
     print("F1-score:", round(f1, 3))
 
-    # Confusion matrix
     matrix = confusion_matrix(y_test, predictions)
 
     print("\nConfusion Matrix:")
     print(matrix)
 
-    # Classification report
     print("\nClassification Report:")
     print(classification_report(
         y_test,
