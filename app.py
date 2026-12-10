@@ -171,7 +171,6 @@ with col2:
 
 if st.button("Predict", type="primary", use_container_width=True):
 
-    # Create input DataFrame with all 8 features
     input_data = pd.DataFrame([{
 
         "Pregnancies": pregnancies,
