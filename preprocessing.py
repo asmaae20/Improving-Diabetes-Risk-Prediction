@@ -6,7 +6,6 @@ from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler
 
 
-# Columns where zero represents an invalid measurement
 INVALID_ZERO_COLUMNS = [
     "Glucose",
     "BloodPressure",
@@ -20,7 +19,6 @@ def clean_data(data):
 
     data = data.copy()
 
-    # Replace invalid zero values with missing values
     for column in INVALID_ZERO_COLUMNS:
         data[column] = data[column].replace(0, np.nan)
 
@@ -29,11 +27,9 @@ def clean_data(data):
 
 def split_data(data):
 
-    # Separate features and target
     X = data.drop("Outcome", axis=1)
     y = data["Outcome"]
 
-    # Split into training and testing sets
     X_train, X_test, y_train, y_test = train_test_split(
         X,
         y,
