@@ -12,7 +12,6 @@ from sklearn.metrics import (
     average_precision_score
 )
 
-# Create results folder
 os.makedirs("results", exist_ok=True)
 
 
